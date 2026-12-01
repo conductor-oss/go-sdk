@@ -28,7 +28,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.23'
+          go-version: '1.26'
           
       # The action's own new-issues filter asks GitHub for the pull request's
       # patch, and that API refuses a diff over 20,000 lines. When it does,
