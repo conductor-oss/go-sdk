@@ -84,14 +84,20 @@ func (task *ForkTask) toWorkflowTask() []model.WorkflowTask {
 	}
 	return []model.WorkflowTask{
 		forkWorkflowTask,
-		task.getJoinTask(),
+		task.getJoinTask(forkWorkflowTask.ForkTasks),
 	}
 }
 
-func (task *ForkTask) getJoinTask() model.WorkflowTask {
+func (task *ForkTask) getJoinTask(forkTasks [][]model.WorkflowTask) model.WorkflowTask {
 	join := task.join
 	if join == nil {
-		join = NewJoinTask(task.taskReferenceName + "_join")
+		joinOn := make([]string, 0, len(forkTasks))
+		for _, branch := range forkTasks {
+			if len(branch) > 0 {
+				joinOn = append(joinOn, branch[len(branch)-1].TaskReferenceName)
+			}
+		}
+		join = NewJoinTask(task.taskReferenceName+"_join", joinOn...)
 	}
 	return (join.toWorkflowTask())[0]
 }
