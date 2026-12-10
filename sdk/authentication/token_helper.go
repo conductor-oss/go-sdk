@@ -75,7 +75,7 @@ func GetToken(credentials settings.AuthenticationSettings, httpSettings *setting
 	}
 
 	if localVarHttpResponse.StatusCode < 200 || localVarHttpResponse.StatusCode >= 300 {
-		newErr := fmt.Errorf(string(localVarBody))
+		newErr := fmt.Errorf("%s", string(localVarBody))
 		return localVarReturnValue, localVarHttpResponse, newErr
 	} else {
 		err = decode(&localVarReturnValue, localVarBody, localVarHttpResponse.Header.Get("Content-Type"))

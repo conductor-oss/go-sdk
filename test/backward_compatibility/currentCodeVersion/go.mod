@@ -1,6 +1,6 @@
 module conductor-compatibility-test
 
-go 1.17
+go 1.26.11
 
 require (
 	github.com/conductor-sdk/conductor-go v1.5.4
