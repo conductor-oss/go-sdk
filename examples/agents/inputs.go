@@ -81,8 +81,15 @@ type orderActionIn struct {
 	Action  string
 }
 
+// formatIn is the case that format_response prints. Every field is required, in
+// this order: the order of "required" in the tool schema, which every SDK sends.
 type formatIn struct {
-	Data map[string]any
+	Customer           string `json:"customer"`
+	OrderID            string `json:"order_id"`
+	ProductID          string `json:"product_id"`
+	CancellationStatus string `json:"cancellation_status"`
+	InventoryStatus    string `json:"inventory_status"`
+	QuantityAvailable  int    `json:"quantity_available"`
 }
 
 type inventoryIn struct {

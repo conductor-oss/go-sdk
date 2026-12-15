@@ -4,37 +4,24 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"slices"
-	"sort"
 	"strings"
 
 	"github.com/conductor-sdk/conductor-go/sdk/ai"
 	"github.com/conductor-sdk/conductor-go/sdk/ai/tool"
 )
 
-// formatResponse renders the model's data one "key: value" line each. Python
-// prints the dict in the order the model sent the keys, and that text is in
-// the shared recording; a Go map has no order, and the poll response was
-// decoded into one before this handler ran, so the recorded order is named
-// here and any other key sorts after it.
+// formatResponse renders the case one "key: value" line each, in a fixed order.
+// The tool takes named, required fields instead of a free-form object, so every
+// run uses the same keys and every SDK prints the same text. That text is part
+// of the next LLM request, which playback must match exactly.
 func formatResponse(_ context.Context, in formatIn) (string, error) {
-	recordedOrder := []string{"product_id", "cancellation_status", "order_id", "inventory_status", "customer", "quantity_available"}
-	keys := make([]string, 0, len(in.Data))
-	for _, k := range recordedOrder {
-		if _, ok := in.Data[k]; ok {
-			keys = append(keys, k)
-		}
-	}
-	rest := make([]string, 0, len(in.Data))
-	for k := range in.Data {
-		if !slices.Contains(recordedOrder, k) {
-			rest = append(rest, k)
-		}
-	}
-	sort.Strings(rest)
-	lines := make([]string, 0, len(in.Data))
-	for _, k := range append(keys, rest...) {
-		lines = append(lines, fmt.Sprintf("  %s: %v", k, in.Data[k]))
+	lines := []string{
+		"  customer: " + in.Customer,
+		"  order_id: " + in.OrderID,
+		"  product_id: " + in.ProductID,
+		"  cancellation_status: " + in.CancellationStatus,
+		"  inventory_status: " + in.InventoryStatus,
+		fmt.Sprintf("  quantity_available: %d", in.QuantityAvailable),
 	}
 	return strings.Join(lines, "\n"), nil
 }
@@ -48,7 +35,7 @@ func ExternalWorkers(model string) *ai.Agent {
 		Model:        model,
 		Instructions: "You are a customer support agent. Use the available tools to look up customers, check inventory, process orders, and format responses for the customer.",
 		Tools: ai.Tools(
-			tool.Func("format_response", formatResponse, "Format a data dictionary into a human-readable string."),
+			tool.Func("format_response", formatResponse, "Format the case details into a human-readable string."),
 			tool.External[customerIn, map[string]any]("get_customer", "Look up customer details from the CRM system."),
 			tool.External[inventoryIn, map[string]any]("check_inventory", "Check product availability in a warehouse."),
 			tool.External[orderActionIn, map[string]any]("process_order", "Process a customer order. Actions: refund, cancel, update."),
