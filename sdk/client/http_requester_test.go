@@ -48,6 +48,24 @@ func TestRequests_SendOneContentType(t *testing.T) {
 	}
 }
 
+func TestRequests_DefaultHeadersFillOnlyWhatIsMissing(t *testing.T) {
+	var got http.Header
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header
+	}))
+	defer srv.Close()
+	httpSettings := settings.NewHttpSettings(srv.URL)
+	httpSettings.Headers["X-Custom"] = "custom"
+	httpSettings.Headers["content-type"] = "text/xml"
+
+	_, err := NewAPIClient(nil, httpSettings).Post(context.Background(), "/thing", map[string]string{"a": "b"}, nil)
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"custom"}, got.Values("X-Custom"))
+	assert.Equal(t, []string{"application/json"}, got.Values("Accept"))
+	assert.Equal(t, []string{"application/json"}, got.Values("Content-Type"))
+}
+
 func TestPrepareRequest_MultipartKeepsItsBoundary(t *testing.T) {
 	h := NewHttpRequester(nil, settings.NewHttpSettings("http://localhost"), http.DefaultClient, nil, nil)
 

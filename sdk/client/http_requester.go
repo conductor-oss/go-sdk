@@ -159,10 +159,9 @@ func (h *HttpRequester) prepareRequest(
 	}
 
 	for header, value := range h.httpSettings.Headers {
-		if strings.EqualFold(header, "Content-Type") && localVarRequest.Header.Get(header) != "" {
-			continue
+		if localVarRequest.Header.Get(header) == "" {
+			localVarRequest.Header.Set(header, value)
 		}
-		localVarRequest.Header.Add(header, value)
 	}
 
 	if h.tokenManager != nil {

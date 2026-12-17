@@ -26,5 +26,5 @@ func TestGetToken_SendsOneContentType(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "t1", token.Token)
 	assert.Equal(t, []string{"application/json; charset=utf-8"}, contentType)
-	assert.Equal(t, []string{"*/*", "application/json"}, accept)
+	assert.Equal(t, []string{"*/*"}, accept)
 }
