@@ -159,6 +159,10 @@ func (h *HttpRequester) prepareRequest(
 	}
 
 	for header, value := range h.httpSettings.Headers {
+		// Envoy joins repeated Content-Type headers into one invalid value, which the server rejects with a 415.
+		if strings.EqualFold(header, "Content-Type") && localVarRequest.Header.Get(header) != "" {
+			continue
+		}
 		localVarRequest.Header.Add(header, value)
 	}
 
