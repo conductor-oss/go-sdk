@@ -49,21 +49,41 @@ func TestRequests_SendOneContentType(t *testing.T) {
 }
 
 func TestRequests_DefaultHeadersFillOnlyWhatIsMissing(t *testing.T) {
-	var got http.Header
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		got = r.Header
-	}))
-	defer srv.Close()
-	httpSettings := settings.NewHttpSettings(srv.URL)
-	httpSettings.Headers["X-Custom"] = "custom"
-	httpSettings.Headers["content-type"] = "text/xml"
+	ctx := context.Background()
+	tests := []struct {
+		name            string
+		call            func(c *APIClient) (*http.Response, error)
+		wantContentType string
+	}{
+		{"get uses the configured default", func(c *APIClient) (*http.Response, error) {
+			return c.Get(ctx, "/thing", nil, nil)
+		}, "text/xml"},
+		{"post keeps its own content type", func(c *APIClient) (*http.Response, error) {
+			return c.Post(ctx, "/thing", map[string]string{"a": "b"}, nil)
+		}, "application/json"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got http.Header
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				got = r.Header
+			}))
+			defer srv.Close()
+			c := NewAPIClientFromSettings(settings.NewClientSettings(
+				settings.WithServerURL(srv.URL),
+				settings.WithHTTPHeaders(map[string]string{"content-type": "text/xml", "X-Custom": "custom"}),
+			))
 
-	_, err := NewAPIClient(nil, httpSettings).Post(context.Background(), "/thing", map[string]string{"a": "b"}, nil)
-
-	require.NoError(t, err)
-	assert.Equal(t, []string{"custom"}, got.Values("X-Custom"))
-	assert.Equal(t, []string{"application/json"}, got.Values("Accept"))
-	assert.Equal(t, []string{"application/json"}, got.Values("Content-Type"))
+			// Map iteration order is random, so a single request can pass by luck when two keys name the same header.
+			for i := 0; i < 20; i++ {
+				_, err := tt.call(c)
+				require.NoError(t, err)
+				require.Equal(t, []string{tt.wantContentType}, got.Values("Content-Type"))
+			}
+			assert.Equal(t, []string{"custom"}, got.Values("X-Custom"))
+			assert.Equal(t, []string{"application/json"}, got.Values("Accept"))
+		})
+	}
 }
 
 func TestPrepareRequest_MultipartKeepsItsBoundary(t *testing.T) {
