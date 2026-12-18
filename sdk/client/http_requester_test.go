@@ -71,7 +71,7 @@ func TestRequests_DefaultHeadersFillOnlyWhatIsMissing(t *testing.T) {
 			defer srv.Close()
 			c := NewAPIClientFromSettings(settings.NewClientSettings(
 				settings.WithServerURL(srv.URL),
-				settings.WithHTTPHeaders(map[string]string{"content-type": "text/xml", "X-Custom": "custom"}),
+				settings.WithHTTPHeaders(map[string]string{"content-type": "text/xml", "accept": "text/plain", "X-Custom": "custom"}),
 			))
 
 			// Map iteration order is random, so a single request can pass by luck when two keys name the same header.

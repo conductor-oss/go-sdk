@@ -95,7 +95,7 @@ func WithHTTPTimeout(timeout time.Duration) Option {
 	}
 }
 
-// WithHTTPHeaders sets headers sent with every request, unless the request sets the same header itself.
+// WithHTTPHeaders sets headers sent with every request except event streams, unless the request sets the same header itself.
 func WithHTTPHeaders(headers map[string]string) Option {
 	return func(s *ClientSettings) {
 		if s.HTTP == nil {
