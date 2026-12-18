@@ -280,6 +280,17 @@ func TestWithHTTPHeaders(t *testing.T) {
 			},
 		},
 		{
+			name: "lowercase key replaces the default",
+			headers: map[string]string{
+				"content-type": "application/xml",
+			},
+			expectedHeaders: map[string]string{
+				"Content-Type":    "application/xml",
+				"Accept":          "application/json",
+				"Accept-Encoding": "gzip",
+			},
+		},
+		{
 			name:    "empty headers",
 			headers: map[string]string{},
 			expectedHeaders: map[string]string{
