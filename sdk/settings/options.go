@@ -10,6 +10,8 @@
 package settings
 
 import (
+	"maps"
+	"net/http"
 	"net/url"
 	"time"
 
@@ -94,14 +96,18 @@ func WithHTTPTimeout(timeout time.Duration) Option {
 	}
 }
 
-// WithHTTPHeaders sets HTTP headers
+// WithHTTPHeaders sets headers sent with every request except event streams, unless the request sets the same header itself.
 func WithHTTPHeaders(headers map[string]string) Option {
 	return func(s *ClientSettings) {
 		if s.HTTP == nil {
 			s.HTTP = NewHttpDefaultSettings()
 		}
 		for key, value := range headers {
-			s.HTTP.Headers[key] = value
+			name := http.CanonicalHeaderKey(key)
+			maps.DeleteFunc(s.HTTP.Headers, func(existing, _ string) bool {
+				return http.CanonicalHeaderKey(existing) == name
+			})
+			s.HTTP.Headers[name] = value
 		}
 	}
 }

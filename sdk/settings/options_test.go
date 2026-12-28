@@ -280,6 +280,17 @@ func TestWithHTTPHeaders(t *testing.T) {
 			},
 		},
 		{
+			name: "lowercase key replaces the default",
+			headers: map[string]string{
+				"content-type": "application/xml",
+			},
+			expectedHeaders: map[string]string{
+				"Content-Type":    "application/xml",
+				"Accept":          "application/json",
+				"Accept-Encoding": "gzip",
+			},
+		},
+		{
 			name:    "empty headers",
 			headers: map[string]string{},
 			expectedHeaders: map[string]string{
@@ -298,6 +309,14 @@ func TestWithHTTPHeaders(t *testing.T) {
 			assert.Equal(t, tt.expectedHeaders, settings.HTTP.Headers)
 		})
 	}
+}
+
+func TestWithHTTPHeaders_ReplacesExistingKeyInAnyCase(t *testing.T) {
+	settings := &ClientSettings{HTTP: &HttpSettings{Headers: map[string]string{"x-tenant": "a", "x-other": "keep"}}}
+
+	settings.ApplyOptions(WithHTTPHeaders(map[string]string{"X-TENANT": "b"}))
+
+	assert.Equal(t, map[string]string{"X-Tenant": "b", "x-other": "keep"}, settings.HTTP.Headers)
 }
 
 func TestMultipleOptions(t *testing.T) {
