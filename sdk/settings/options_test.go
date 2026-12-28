@@ -311,6 +311,14 @@ func TestWithHTTPHeaders(t *testing.T) {
 	}
 }
 
+func TestWithHTTPHeaders_ReplacesExistingKeyInAnyCase(t *testing.T) {
+	settings := &ClientSettings{HTTP: &HttpSettings{Headers: map[string]string{"x-tenant": "a", "x-other": "keep"}}}
+
+	settings.ApplyOptions(WithHTTPHeaders(map[string]string{"X-TENANT": "b"}))
+
+	assert.Equal(t, map[string]string{"X-Tenant": "b", "x-other": "keep"}, settings.HTTP.Headers)
+}
+
 func TestMultipleOptions(t *testing.T) {
 	t.Run("combine multiple options", func(t *testing.T) {
 		proxyURL, _ := url.Parse("http://proxy.example.com:8080")

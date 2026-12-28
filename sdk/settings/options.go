@@ -10,6 +10,7 @@
 package settings
 
 import (
+	"maps"
 	"net/http"
 	"net/url"
 	"time"
@@ -102,7 +103,11 @@ func WithHTTPHeaders(headers map[string]string) Option {
 			s.HTTP = NewHttpDefaultSettings()
 		}
 		for key, value := range headers {
-			s.HTTP.Headers[http.CanonicalHeaderKey(key)] = value
+			name := http.CanonicalHeaderKey(key)
+			maps.DeleteFunc(s.HTTP.Headers, func(existing, _ string) bool {
+				return http.CanonicalHeaderKey(existing) == name
+			})
+			s.HTTP.Headers[name] = value
 		}
 	}
 }
