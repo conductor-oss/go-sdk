@@ -9,6 +9,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/conductor-sdk/conductor-go/sdk/model"
@@ -34,7 +35,30 @@ type SimulatedTaskWorker struct {
 	batchSize    int
 	pollInterval time.Duration
 	workerID     string
-	rng          *mrand.Rand //nolint:gosec // intentionally non-crypto: fast seedable RNG for simulation delays and output
+	rng          *lockedRand
+}
+
+// lockedRand exists because the task runner calls Execute from up to batchSize goroutines at once, and a shared
+// *rand.Rand panics with "index out of range [-1]" under concurrent use.
+type lockedRand struct {
+	mu  sync.Mutex
+	rng *mrand.Rand
+}
+
+func newLockedRand(seed int64) *lockedRand {
+	return &lockedRand{rng: mrand.New(mrand.NewSource(seed))} //nolint:gosec // intentionally non-crypto: fast seedable RNG for simulation delays and output
+}
+
+func (r *lockedRand) Intn(n int) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.rng.Intn(n)
+}
+
+func (r *lockedRand) Float64() float64 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.rng.Float64()
 }
 
 func NewSimulatedTaskWorker(taskName, codename string, sleepSeconds, batchSize, pollIntervalMs int) *SimulatedTaskWorker {
@@ -45,7 +69,7 @@ func NewSimulatedTaskWorker(taskName, codename string, sleepSeconds, batchSize, 
 		batchSize:    batchSize,
 		pollInterval: time.Duration(pollIntervalMs) * time.Millisecond,
 		workerID:     fmt.Sprintf("%s-%s", taskName, instanceID),
-		rng:          mrand.New(mrand.NewSource(time.Now().UnixNano())), //nolint:gosec // see struct field comment
+		rng:          newLockedRand(time.Now().UnixNano()),
 	}
 
 	fmt.Printf("[%s] Initialized worker [workerId=%s, codename=%s, batchSize=%d, pollInterval=%dms]\n",
@@ -232,7 +256,7 @@ func (w *SimulatedTaskWorker) generateOutput(
 	return output
 }
 
-func generateRandomData(rng *mrand.Rand, size int) string {
+func generateRandomData(rng *lockedRand, size int) string {
 	if size <= 0 {
 		return ""
 	}
