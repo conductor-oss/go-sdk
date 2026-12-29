@@ -38,6 +38,13 @@ linters:
     paths:
       - ".*_test.go"
       - ".*_mock.go"
+    rules:
+      # G404 warns that math/rand output is predictable, which matters only for secrets, tokens and keys.
+      # The harness uses random numbers only to simulate task delays, failures and payloads, so predictable is fine.
+      - path: ^harness/
+        linters:
+          - gosec
+        text: G404
 
 formatters:
   enable:

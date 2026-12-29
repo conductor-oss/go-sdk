@@ -5,11 +5,10 @@ import (
 	"encoding/hex"
 	"fmt"
 	"math"
-	mrand "math/rand"
+	mrand "math/rand/v2"
 	"os"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/conductor-sdk/conductor-go/sdk/model"
@@ -35,30 +34,6 @@ type SimulatedTaskWorker struct {
 	batchSize    int
 	pollInterval time.Duration
 	workerID     string
-	rng          *lockedRand
-}
-
-// lockedRand exists because the task runner calls Execute from up to batchSize goroutines at once, and a shared
-// *rand.Rand panics with "index out of range [-1]" under concurrent use.
-type lockedRand struct {
-	mu  sync.Mutex
-	rng *mrand.Rand
-}
-
-func newLockedRand(seed int64) *lockedRand {
-	return &lockedRand{rng: mrand.New(mrand.NewSource(seed))} //nolint:gosec // intentionally non-crypto: fast seedable RNG for simulation delays and output
-}
-
-func (r *lockedRand) Intn(n int) int {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.rng.Intn(n)
-}
-
-func (r *lockedRand) Float64() float64 {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.rng.Float64()
 }
 
 func NewSimulatedTaskWorker(taskName, codename string, sleepSeconds, batchSize, pollIntervalMs int) *SimulatedTaskWorker {
@@ -69,7 +44,6 @@ func NewSimulatedTaskWorker(taskName, codename string, sleepSeconds, batchSize, 
 		batchSize:    batchSize,
 		pollInterval: time.Duration(pollIntervalMs) * time.Millisecond,
 		workerID:     fmt.Sprintf("%s-%s", taskName, instanceID),
-		rng:          newLockedRand(time.Now().UnixNano()),
 	}
 
 	fmt.Printf("[%s] Initialized worker [workerId=%s, codename=%s, batchSize=%d, pollInterval=%dms]\n",
@@ -130,7 +104,7 @@ func (w *SimulatedTaskWorker) calculateDelay(delayType string, minDelay, maxDela
 		if spread < 1 {
 			spread = 1
 		}
-		return int64(minDelay) + int64(w.rng.Intn(spread))
+		return int64(minDelay) + int64(mrand.IntN(spread))
 
 	case "normal":
 		gaussian := w.nextGaussian()
@@ -141,7 +115,7 @@ func (w *SimulatedTaskWorker) calculateDelay(delayType string, minDelay, maxDela
 		return int64(delay)
 
 	case "exponential":
-		exp := -float64(meanDelay) * math.Log(1-w.rng.Float64())
+		exp := -float64(meanDelay) * math.Log(1-mrand.Float64())
 		result := int64(exp)
 		if result < int64(minDelay) {
 			return int64(minDelay)
@@ -157,8 +131,8 @@ func (w *SimulatedTaskWorker) calculateDelay(delayType string, minDelay, maxDela
 }
 
 func (w *SimulatedTaskWorker) nextGaussian() float64 {
-	u1 := 1.0 - w.rng.Float64()
-	u2 := w.rng.Float64()
+	u1 := 1.0 - mrand.Float64()
+	u2 := mrand.Float64()
 	return math.Sqrt(-2.0*math.Log(u1)) * math.Sin(2.0*math.Pi*u2)
 }
 
@@ -176,7 +150,7 @@ func (w *SimulatedTaskWorker) shouldTaskSucceed(successRate float64, failureMode
 
 	switch strings.ToLower(failureMode) {
 	case "random":
-		return w.rng.Float64() < successRate
+		return mrand.Float64() < successRate
 	case "conditional":
 		return w.shouldConditionalSucceed(successRate, input)
 	case "sequential":
@@ -184,7 +158,7 @@ func (w *SimulatedTaskWorker) shouldTaskSucceed(successRate float64, failureMode
 		failUntilAttempt := getIntOrDefault(input, "failUntilAttempt", 2)
 		return attempt >= failUntilAttempt
 	default:
-		return w.rng.Float64() < successRate
+		return mrand.Float64() < successRate
 	}
 }
 
@@ -205,7 +179,7 @@ func (w *SimulatedTaskWorker) shouldConditionalSucceed(successRate float64, inpu
 			return false
 		}
 	}
-	return w.rng.Float64() < successRate
+	return mrand.Float64() < successRate
 }
 
 func (w *SimulatedTaskWorker) generateOutput(
@@ -220,13 +194,13 @@ func (w *SimulatedTaskWorker) generateOutput(
 		"configuredDelayMs":     delayMs,
 		"actualExecutionTimeMs": elapsedTimeMs,
 		"a_or_b": func() string {
-			if w.rng.Intn(100) > 20 {
+			if mrand.IntN(100) > 20 {
 				return "a"
 			}
 			return "b"
 		}(),
 		"c_or_d": func() string {
-			if w.rng.Intn(100) > 33 {
+			if mrand.IntN(100) > 33 {
 				return "c"
 			}
 			return "d"
@@ -242,7 +216,7 @@ func (w *SimulatedTaskWorker) generateOutput(
 	}
 
 	if outputSize > 0 {
-		output["data"] = generateRandomData(w.rng, outputSize)
+		output["data"] = generateRandomData(outputSize)
 	}
 
 	if tmpl, ok := input["outputTemplate"]; ok {
@@ -256,13 +230,13 @@ func (w *SimulatedTaskWorker) generateOutput(
 	return output
 }
 
-func generateRandomData(rng *lockedRand, size int) string {
+func generateRandomData(size int) string {
 	if size <= 0 {
 		return ""
 	}
 	b := make([]byte, size)
 	for i := range b {
-		b[i] = alphanumericChars[rng.Intn(len(alphanumericChars))]
+		b[i] = alphanumericChars[mrand.IntN(len(alphanumericChars))]
 	}
 	return string(b)
 }
